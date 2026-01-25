@@ -6,8 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		2201DFA22F1F1CBF000E72E2 /* MediaPlayer.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2201DFA32F1F1CBF000E72E3 /* MediaPlayer.framework */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		2201DF942F1F1CBE000E72E1 /* AudioPlayDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AudioPlayDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2201DFA32F1F1CBF000E72E3 /* MediaPlayer.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MediaPlayer.framework; path = System/Library/Frameworks/MediaPlayer.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -23,6 +28,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2201DFA22F1F1CBF000E72E2 /* MediaPlayer.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -34,6 +40,7 @@
 			children = (
 				2201DF962F1F1CBE000E72E1 /* AudioPlayDemo */,
 				2201DF952F1F1CBE000E72E1 /* Products */,
+				2201DFD02F247D0B000E72E1 /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -43,6 +50,14 @@
 				2201DF942F1F1CBE000E72E1 /* AudioPlayDemo.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		2201DFD02F247D0B000E72E1 /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				2201DFA32F1F1CBF000E72E3 /* MediaPlayer.framework */,
+			);
+			name = "Recovered References";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -251,8 +266,10 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5ASZA7529A;
 				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -282,8 +299,10 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5ASZA7529A;
 				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

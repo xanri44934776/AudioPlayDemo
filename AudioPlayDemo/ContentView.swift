@@ -8,6 +8,7 @@
 import SwiftUI
 import AVFoundation
 import Combine
+import MediaPlayer
 
 final class AudioPlayerViewModel: ObservableObject {
     @Published var isPlaying = false
@@ -17,17 +18,27 @@ final class AudioPlayerViewModel: ObservableObject {
     @Published var duration: Double = 0
     @Published var isScrubbing: Bool = false
     
+    /// 可配置的标题/艺术家，用于锁屏与控制中心展示； nil 时使用默认 "网络音乐" / " "
+    var nowPlayingTitle: String?
+    var nowPlayingArtist: String?
+    
     private var player: AVPlayer?
     private var itemStatusObserver: NSKeyValueObservation?
     private var timeControlObserver: NSKeyValueObservation?
     private var currentURL: URL?
+    private var defaultAudioURL: String?
     private var didFinishObserver: NSObjectProtocol?
     private var periodicTimeObserver: Any?
+    
+    init(defaultAudioURL: String? = nil) {
+        self.defaultAudioURL = defaultAudioURL
+        setupRemoteCommandCenter()
+    }
     
     /// 使用给定 URL 开始播放
     func play(from urlString: String) {
         guard let url = URL(string: urlString) else { return }
-        
+        defaultAudioURL = urlString
         errorText = nil
         configureAudioSessionIfNeeded()
         
@@ -52,6 +63,7 @@ final class AudioPlayerViewModel: ObservableObject {
         
         player?.play()
         isPlaying = true
+        updateNowPlayingInfo()
     }
     
     /// 暂停播放
@@ -59,6 +71,14 @@ final class AudioPlayerViewModel: ObservableObject {
         player?.pause()
         isPlaying = false
         statusText = "已暂停"
+        updateNowPlayingInfo()
+    }
+    
+    /// 供 MPRemoteCommandCenter 使用：从当前或默认 URL 恢复播放
+    func playFromCurrentOrLast() {
+        let urlString = currentURL?.absoluteString ?? defaultAudioURL ?? ""
+        guard !urlString.isEmpty else { return }
+        play(from: urlString)
     }
     
     /// 播放 / 暂停 切换
@@ -116,6 +136,7 @@ final class AudioPlayerViewModel: ObservableObject {
             if let d = self?.duration, d > 0 {
                 self?.currentTime = d
             }
+            self?.updateNowPlayingInfo()
         }
     }
     
@@ -155,6 +176,7 @@ final class AudioPlayerViewModel: ObservableObject {
             let seconds = max(0, time.seconds.isFinite ? time.seconds : 0)
             self.currentTime = seconds
             self.updateDurationIfPossible(item: player.currentItem)
+            self.updateNowPlayingInfo()
         }
     }
     
@@ -162,7 +184,7 @@ final class AudioPlayerViewModel: ObservableObject {
         guard let item else { return }
         let d = item.duration.seconds
         guard d.isFinite, d > 0 else { return }
-        if duration != d { duration = d }
+        if duration != d { duration = d; updateNowPlayingInfo() }
     }
     
     func beginScrub() {
@@ -180,6 +202,7 @@ final class AudioPlayerViewModel: ObservableObject {
         let time = CMTime(seconds: safe, preferredTimescale: 600)
         player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
         currentTime = safe
+        updateNowPlayingInfo()
     }
     
     func formattedTime(_ seconds: Double) -> String {
@@ -189,89 +212,58 @@ final class AudioPlayerViewModel: ObservableObject {
         let s = total % 60
         return String(format: "%02d:%02d", m, s)
     }
+    
+    // MARK: - 消息中心 / 锁屏 / 控制中心 (MPNowPlayingInfoCenter + MPRemoteCommandCenter)
+    
+    private func setupRemoteCommandCenter() {
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.playFromCurrentOrLast() }
+            return .success
+        }
+        center.pauseCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async { self?.pause() }
+            return .success
+        }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if self.isPlaying { self.pause() } else { self.playFromCurrentOrLast() }
+            }
+            return .success
+        }
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let e = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            DispatchQueue.main.async { self?.seek(to: e.positionTime) }
+            return .success
+        }
+    }
+    
+    private func updateNowPlayingInfo() {
+        guard player != nil else { return }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: nowPlayingTitle ?? "网络音乐",
+            MPMediaItemPropertyArtist: nowPlayingArtist ?? " ",
+            MPMediaItemPropertyPlaybackDuration: max(duration, 0),
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: max(currentTime, 0),
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0
+        ]
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
 }
 
 struct ContentView: View {
-    /// 在这里替换成你自己的音乐 URL
-    private let audioURL = "https://image2url.com/r2/default/audio/1767341541117-848a53ed-d0b4-4a77-883c-500baacb89e4.mp3"
+    private let audioURL: String
+    @StateObject private var viewModel: AudioPlayerViewModel
     
-    @StateObject private var viewModel = AudioPlayerViewModel()
+    init() {
+        let url = "https://image2url.com/r2/default/audio/1767341541117-848a53ed-d0b4-4a77-883c-500baacb89e4.mp3"
+        self.audioURL = url
+        _viewModel = StateObject(wrappedValue: AudioPlayerViewModel(defaultAudioURL: url))
+    }
     
     var body: some View {
-        VStack(spacing: 24) {
-            Text("网络音乐播放")
-                .font(.title)
-                .fontWeight(.bold)
-            
-            Text(audioURL)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .padding(.horizontal)
-            
-            VStack(spacing: 6) {
-                Text(viewModel.statusText)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                
-                if let error = viewModel.errorText {
-                    Text("错误：\(error)")
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal)
-                }
-            }
-
-            VStack(spacing: 8) {
-                Slider(
-                    value: Binding(
-                        get: { viewModel.currentTime },
-                        set: { viewModel.currentTime = $0 }
-                    ),
-                    in: 0...(max(viewModel.duration, 0.01)),
-                    onEditingChanged: { editing in
-                        if editing {
-                            viewModel.beginScrub()
-                        } else {
-                            viewModel.endScrub(seekTo: viewModel.currentTime)
-                        }
-                    }
-                )
-                .disabled(viewModel.duration <= 0)
-                
-                HStack {
-                    Text(viewModel.formattedTime(viewModel.currentTime))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(viewModel.formattedTime(viewModel.duration))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 4)
-            }
-            .padding(.horizontal)
-            
-            Button(action: {
-                viewModel.togglePlay(urlString: audioURL)
-            }) {
-                HStack(spacing: 12) {
-                    Image(systemName: viewModel.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                        .font(.system(size: 40))
-                    Text(viewModel.isPlaying ? "暂停" : "播放")
-                        .font(.title3)
-                        .fontWeight(.semibold)
-                }
-                .padding(.vertical, 12)
-                .padding(.horizontal, 24)
-                .background(Color.blue.opacity(0.15))
-                .foregroundStyle(.blue)
-                .clipShape(Capsule())
-            }
-        }
-        .padding()
+        AudioWebView(viewModel: viewModel, audioURL: audioURL)
     }
 }
 
